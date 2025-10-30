@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Referred Candidate Tracker</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for a cleaner UI and mobile-friendliness */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f9fb;
+        }
+        .form-input {
+            transition: all 0.2s ease-in-out;
+        }
+        .form-input:focus {
+            border-color: #3b82f6; /* Blue-500 */
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="min-h-screen p-4 sm:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-extrabold text-blue-800 tracking-tight">
+                Referred Candidate Management (Shared)
+            </h1>
+            <!-- Displaying the user's ID helps with multi-user context and debugging -->
+            <p id="user-id-display" class="text-sm text-gray-500 mt-1"></p>
+        </header>
+
+        <main class="max-w-4xl mx-auto">
+
+            <!-- Data Entry Form -->
+            <div class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl mb-8 border border-gray-100">
+                <h2 class="text-2xl font-semibold mb-6 text-gray-700 border-b pb-3">New Referral Entry</h2>
+                <form id="referral-form" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                    <div>
+                        <label for="candidateName" class="block text-sm font-medium text-gray-700 mb-1">Candidate Name</label>
+                        <input type="text" id="candidateName" required class="form-input mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    <div>
+                        <label for="regNumber" class="block text-sm font-medium text-gray-700 mb-1">Registration Number</label>
+                        <input type="text" id="regNumber" required class="form-input mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    
+                    <!-- FIELD: Date of Referral (Now automatically populated) -->
+                    <div>
+                        <label for="referralDate" class="block text-sm font-medium text-gray-700 mb-1">Date of Referral</label>
+                        <input type="date" id="referralDate" required class="form-input mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 appearance-none">
+                    </div>
+
+                    <div>
+                        <label for="dob" class="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
+                        <input type="date" id="dob" required class="form-input mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 appearance-none">
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label for="reason" class="block text-sm font-medium text-gray-700 mb-1">Reason for Refer Back</label>
+                        <textarea id="reason" rows="3" required class="form-input mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500"></textarea>
+                    </div>
+
+                    <div class="md:col-span-2 flex justify-end items-center space-x-4 pt-4">
+                        <span id="loading-spinner" class="hidden text-blue-600 font-medium">Saving...</span>
+                        <button type="submit" id="saveButton" class="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white font-bold rounded-lg shadow-lg hover:bg-blue-700 transition duration-150 ease-in-out transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-blue-500 focus:ring-opacity-50">
+                            Save Candidate
+                        </button>
+                    </div>
+                </form>
+                <p id="message-box" class="mt-4 text-center hidden text-sm"></p>
+            </div>
+
+            <!-- Candidate List -->
+            <div class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl border border-gray-100">
+                <h2 class="text-2xl font-semibold mb-6 text-gray-700 border-b pb-3">Referred Candidates List (<span id="candidate-count">0</span>)</h2>
+                <div id="candidates-list" class="space-y-4">
+                    <!-- Candidates will be loaded here -->
+                    <p id="loading-initial" class="text-center text-gray-500 italic">Loading data...</p>
+                    <p id="no-data" class="text-center text-gray-500 italic hidden">No candidates referred back yet.</p>
+                </div>
+            </div>
+
+            <!-- Data Export Section (New Feature) -->
+            <div class="bg-white p-6 sm:p-8 rounded-xl shadow-2xl border border-gray-100 mt-8">
+                <h2 class="text-2xl font-semibold mb-6 text-gray-700 border-b pb-3">Export Data (Date Filtered)</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div>
+                        <label for="startDate" class="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                        <input type="date" id="startDate" class="form-input mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="endDate" class="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+                        <input type="date" id="endDate" class="form-input mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <button type="button" id="exportButton" class="w-full px-6 py-2.5 bg-green-600 text-white font-bold rounded-lg shadow-lg hover:bg-green-700 transition duration-150 ease-in-out transform hover:scale-[1.01] focus:outline-none focus:ring-4 focus:ring-green-500 focus:ring-opacity-50">
+                            Export to CSV
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+        </main>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, onSnapshot, getDoc, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables for Firebase context
+        let db;
+        let auth;
+        let userId = null;
+        let isAuthReady = false;
+        let currentCandidates = []; // Stores the current data for export functionality
+
+        // --- 1. INITIALIZATION & AUTHENTICATION ---
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        if (Object.keys(firebaseConfig).length > 0) {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+        } else {
+            console.error("Firebase configuration is missing. Data persistence will not work.");
+            isAuthReady = true;
+            document.getElementById('loading-initial').textContent = "Firebase config missing. Displaying static message.";
+        }
+
+        /**
+         * Converts the raw date string (YYYY-MM-DD) to a readable format (DD MMMM YYYY).
+         * @param {string} dateString - The date in YYYY-MM-DD format (or ISO string for createdAt).
+         * @returns {string} The formatted date.
+         */
+        function formatReadableDate(dateString) {
+            if (!dateString) return 'N/A';
+            try {
+                // If it's a full ISO string, extract the date part (YYYY-MM-DD)
+                const datePart = dateString.substring(0, 10);
+                const dateParts = datePart.split('-');
+                // Use Date.UTC to prevent timezone issues
+                const date = new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2]));
+                return date.toLocaleDateString('en-GB', {
+                    day: '2-digit',
+                    month: 'long',
+                    year: 'numeric'
+                });
+            } catch (e) {
+                console.error("Date formatting error:", e);
+                return dateString;
+            }
+        }
+
+        /**
+         * Sets the Date of Referral field to today's date automatically.
+         */
+        function setCurrentDate() {
+            const now = new Date();
+            const year = now.getFullYear();
+            // getMonth() is 0-indexed, so we add 1
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const formattedDate = `${year}-${month}-${day}`;
+
+            const referralDateInput = document.getElementById('referralDate');
+            if (referralDateInput) {
+                referralDateInput.value = formattedDate;
+            }
+        }
+
+        // Call the function immediately to set the default date upon script execution
+        setCurrentDate();
+
+        // Authentication State Listener
+        if (auth) {
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                } else {
+                    // Sign in anonymously if no token is available or user is signed out
+                    try {
+                        if (initialAuthToken) {
+                            const userCredential = await signInWithCustomToken(auth, initialAuthToken);
+                            userId = userCredential.user.uid;
+                        } else {
+                            const userCredential = await signInAnonymously(auth);
+                            userId = userCredential.user.uid;
+                        }
+                    } catch (error) {
+                        console.error("Error during authentication:", error);
+                        // Fallback to random ID if auth fails completely
+                        userId = crypto.randomUUID();
+                    }
+                }
+
+                // Display user ID for debugging and context
+                const userIdDisplay = document.getElementById('user-id-display');
+                if (userId) {
+                    userIdDisplay.textContent = `User ID (App Context): ${userId}`;
+                    isAuthReady = true;
+                    // Start listening to data only after auth is ready
+                    setupRealtimeListener();
+                } else {
+                    userIdDisplay.textContent = "Authentication Failed.";
+                }
+            });
+        }
+
+
+        // --- 2. FIRESTORE OPERATIONS ---
+
+        /**
+         * Clears a temporary message box.
+         */
+        function clearMessage() {
+            const msgBox = document.getElementById('message-box');
+            if (msgBox) { // Added null check
+                msgBox.textContent = '';
+                msgBox.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Shows a temporary message in the UI.
+         * @param {string} message - The message content.
+         * @param {string} type - 'success' or 'error'.
+         */
+        function showMessage(message, type) {
+            const msgBox = document.getElementById('message-box');
+            if (msgBox) { // Added null check
+                msgBox.textContent = message;
+                msgBox.classList.remove('hidden', 'text-green-600', 'text-red-600');
+                msgBox.classList.add(type === 'success' ? 'text-green-600' : 'text-red-600');
+
+                setTimeout(clearMessage, 5000);
+            } else {
+                console.warn("Message box not found to display message:", message);
+            }
+        }
+
+        /**
+         * Renders the list of candidates to the DOM.
+         * @param {Array<Object>} candidates - Array of candidate objects from Firestore.
+         */
+        function renderCandidates(candidates) {
+            const listElement = document.getElementById('candidates-list');
+            const noDataMessage = document.getElementById('no-data');
+            const loadingInitial = document.getElementById('loading-initial');
+            const candidateCount = document.getElementById('candidate-count'); // Get the count span
+
+            if (loadingInitial) { // Check before accessing properties
+                loadingInitial.classList.add('hidden');
+            }
+
+            if (candidateCount) { // Check before accessing properties
+                candidateCount.textContent = candidates.length;
+            }
+
+            if (candidates.length === 0) {
+                if (listElement) listElement.innerHTML = '';
+                if (noDataMessage) noDataMessage.classList.remove('hidden');
+                return;
+            }
+
+            if (noDataMessage) noDataMessage.classList.add('hidden');
+            
+            if (listElement) {
+                listElement.innerHTML = candidates.map(candidate => `
+                    <div id="candidate-${candidate.id}" class="bg-gray-50 p-4 rounded-xl border border-gray-200 shadow-sm transition hover:shadow-md">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-2 mb-2">
+                            <div class="flex-grow">
+                                <p class="text-xl font-bold text-blue-700">${candidate.name}</p>
+                                <p class="text-sm text-gray-500">Reg No: ${candidate.regNumber}</p>
+                            </div>
+                            <div class="text-sm text-gray-600 mt-2 sm:mt-0 sm:text-right space-y-1">
+                                <p><span class="font-medium text-gray-700">Ref Date:</span> ${formatReadableDate(candidate.referralDate)}</p>
+                                <p><span class="font-medium text-gray-700">DOB:</span> ${formatReadableDate(candidate.dob)}</p>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-red-600 mb-1">Reason for Refer Back:</p>
+                            <p class="text-gray-700 italic">${candidate.reason}</p>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        /**
+         * Sets up the real-time listener for the candidates collection.
+         * This uses the PUBLIC collection path for shared access.
+         */
+        function setupRealtimeListener() {
+            if (!db || !isAuthReady) {
+                console.warn("Firestore or Auth not ready, skipping listener setup.");
+                return;
+            }
+
+            // Using the public collection path to enable multi-user access
+            const PUBLIC_CANDIDATES_COLLECTION = `artifacts/${appId}/public/data/referred_candidates`;
+            
+            const q = collection(db, PUBLIC_CANDIDATES_COLLECTION);
+
+            // onSnapshot listens for real-time changes
+            onSnapshot(q, (snapshot) => {
+                const candidates = [];
+                snapshot.forEach((doc) => {
+                    candidates.push({ id: doc.id, ...doc.data() });
+                });
+                
+                // Store data globally for export functionality
+                currentCandidates = candidates; 
+                
+                renderCandidates(candidates);
+            }, (error) => {
+                console.error("Error listening to Firestore:", error);
+                const loadingInitial = document.getElementById('loading-initial');
+                if (loadingInitial) {
+                    loadingInitial.textContent = `Error loading data: ${error.message}`;
+                }
+            });
+        }
+
+        /**
+         * Handles form submission to save candidate data.
+         * @param {Event} e - The form submit event.
+         */
+        async function handleSaveCandidate(e) {
+            e.preventDefault();
+
+            const name = document.getElementById('candidateName').value.trim();
+            const regNumber = document.getElementById('regNumber').value.trim();
+            const referralDate = document.getElementById('referralDate').value; // Get Referral Date
+            const dob = document.getElementById('dob').value; // YYYY-MM-DD format
+            const reason = document.getElementById('reason').value.trim();
+
+            // Check if all fields are filled
+            if (!name || !regNumber || !referralDate || !dob || !reason) {
+                showMessage('Please fill in all required fields.', 'error');
+                return;
+            }
+
+            if (!db || !isAuthReady) {
+                 showMessage('Application is still loading or Firebase is unavailable. Please wait.', 'error');
+                 return;
+            }
+
+            const saveButton = document.getElementById('saveButton');
+            const spinner = document.getElementById('loading-spinner');
+            
+            // Added null checks for controls before use
+            if (saveButton) saveButton.disabled = true;
+            if (spinner) spinner.classList.remove('hidden');
+            
+            clearMessage();
+
+            const candidateData = {
+                name: name,
+                regNumber: regNumber,
+                referralDate: referralDate, // Store Referral Date (YYYY-MM-DD)
+                dob: dob,
+                reason: reason,
+                createdAt: new Date().toISOString(), // System timestamp when the entry was recorded
+                // Store which user created the entry
+                createdBy: userId
+            };
+            
+            // Using the public collection path to enable multi-user access
+            const PUBLIC_CANDIDATES_COLLECTION = `artifacts/${appId}/public/data/referred_candidates`;
+
+
+            try {
+                await addDoc(collection(db, PUBLIC_CANDIDATES_COLLECTION), candidateData);
+
+                showMessage('Candidate successfully saved!', 'success');
+                document.getElementById('referral-form').reset(); // Clear form on success
+                setCurrentDate(); // Set date back to today's date after resetting the form
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                showMessage(`Failed to save candidate: ${error.message}`, 'error');
+            } finally {
+                if (saveButton) saveButton.disabled = false;
+                if (spinner) spinner.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Filters the current candidate data by date range and exports to CSV.
+         */
+        function exportToCsv() {
+            const startDateStr = document.getElementById('startDate').value;
+            const endDateStr = document.getElementById('endDate').value;
+
+            // 1. Filtering Logic
+            let filteredCandidates = currentCandidates;
+
+            if (startDateStr || endDateStr) {
+                // Parse date strings into Date objects (YYYY-MM-DD)
+                const startTimestamp = startDateStr ? new Date(startDateStr).getTime() : 0;
+                // Add one full day (86400000ms) to the end date to include all records from that day
+                const endTimestamp = endDateStr ? new Date(endDateStr).getTime() + 86400000 : Infinity;
+
+                if (startTimestamp > endTimestamp && startTimestamp !== 0 && endTimestamp !== Infinity) {
+                    showMessage('Start Date cannot be after End Date.', 'error');
+                    return;
+                }
+
+                filteredCandidates = currentCandidates.filter(candidate => {
+                    // NOTE: Filtering is still done based on the system's 'createdAt' timestamp 
+                    // to accurately capture when the data entry happened for audit purposes.
+                    const candidateDatePart = candidate.createdAt ? candidate.createdAt.substring(0, 10) : null;
+                    if (!candidateDatePart) return false;
+
+                    const candidateTimestamp = new Date(candidateDatePart).getTime();
+
+                    // Check if the candidate's creation date falls within the inclusive range
+                    return candidateTimestamp >= startTimestamp && candidateTimestamp < endTimestamp;
+                });
+            }
+
+            if (filteredCandidates.length === 0) {
+                showMessage('No data found for the selected date range.', 'error');
+                return;
+            }
+
+            // 2. CSV Conversion
+            // UPDATED HEADERS TO INCLUDE NEW FIELD
+            const headers = ["ID", "Name", "Registration Number", "Date of Referral", "Date of Birth", "Reason for Refer Back", "Date Created (System)", "Created By User ID"];
+            
+            // Map data to CSV rows, ensuring fields with commas/quotes are properly escaped
+            const rows = filteredCandidates.map(c => [
+                c.id || '',
+                c.name || '',
+                c.regNumber || '',
+                c.referralDate || '', // NEW FIELD: Date of Referral (YYYY-MM-DD)
+                c.dob || '',
+                c.reason ? `"${c.reason.replace(/"/g, '""')}"` : '', // Escape double quotes
+                formatReadableDate(c.createdAt), // Date Created (System)
+                c.createdBy || ''
+            ].join(',')); // Join array elements with a comma
+
+            let csvContent = headers.join(',') + '\n' + rows.join('\n');
+
+            // 3. Download Logic
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            
+            // Generate filename based on filter
+            let filename = 'referred_candidates_';
+            if (startDateStr && endDateStr) {
+                filename += `${startDateStr}_to_${endDateStr}.csv`;
+            } else if (startDateStr) {
+                 filename += `from_${startDateStr}.csv`;
+            } else if (endDateStr) {
+                filename += `until_${endDateStr}.csv`;
+            } else {
+                filename += `all_${new Date().toISOString().substring(0, 10)}.csv`;
+            }
+            
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", filename);
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showMessage(`Exported ${filteredCandidates.length} records to ${filename}`, 'success');
+        }
+
+
+        // --- 3. EVENT LISTENERS ---
+        document.getElementById('referral-form').addEventListener('submit', handleSaveCandidate);
+        document.getElementById('exportButton').addEventListener('click', exportToCsv);
+
+    </script>
+</body>
+</html>
